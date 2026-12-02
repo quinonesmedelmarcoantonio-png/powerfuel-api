@@ -5,11 +5,12 @@ import com.powerfuel.powerfuelapi.model.Producto;
 import com.powerfuel.powerfuelapi.repository.ProductoRepository;
 import com.powerfuel.powerfuelapi.service.ProductoService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity; // <-- Import necesario para el PUT
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/productos")
@@ -19,7 +20,7 @@ public class ProductoController {
     private ProductoService productoService;
 
     @Autowired
-    private ProductoRepository productoRepository; // <-- Agregamos el repo
+    private ProductoRepository productoRepository;
 
     // Endpoint con FILTRO
     @GetMapping("/caros")
@@ -39,13 +40,13 @@ public class ProductoController {
         return productoService.listarTodos();
     }
 
-    // ¡AQUÍ ESTÁ EL NUEVO ENDPOINT POST!
+    // Endpoint POST
     @PostMapping
     public Producto crear(@RequestBody Producto producto) {
         return productoRepository.save(producto);
     }
 
-    // --- NUEVO ENDPOINT PUT (Para actualizar imágenes y datos) --- // recien echo ayer el cambio 
+    // Endpoint PUT
     @PutMapping("/{id}")
     public ResponseEntity<Producto> actualizar(@PathVariable Long id, @RequestBody Producto datos) {
         return productoRepository.findById(id)
@@ -60,5 +61,15 @@ public class ProductoController {
                     return ResponseEntity.ok(productoRepository.save(producto));
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    // Endpoint para identificar qué instancia responde (Práctica 2)
+    @GetMapping("/instance")
+    public Map<String, String> instance() {
+        String instance = System.getenv().getOrDefault("APP_INSTANCE", "INSTANCIA_1");
+        return Map.of(
+            "instance", instance,
+            "message", "Solicitud atendida correctamente"
+        );
     }
 }

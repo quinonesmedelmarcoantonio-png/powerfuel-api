@@ -1,34 +1,77 @@
 services:
+  # ==========================================
+  # 1. BASE DE DATOS (PostgreSQL)
+  # ==========================================
   db:
-    image: postgres:17
-    container_name: powerfuel_db
+    image: postgres:17 # Descarga la imagen oficial de PostgreSQL 17
+    container_name: powerfuel_db # Le da un nombre fijo al contenedor
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: admin123
       POSTGRES_DB: powerfuel_db
     ports:
-      - "5432:5432"
+      - "5432:5432" # Expone la BD en el puerto 5432 de tu compu
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./database/PowerFuel_BD_Completa.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data # Guarda los datos para que no se borren al apagar
+      - ./database/PowerFuel_BD_Completa.sql:/docker-entrypoint-initdb.d/init.sql # Ejecuta tu script de 25 tablas al iniciar
     healthcheck:
+      # Revisa cada 5 segundos si la BD está lista antes de levantar las APIs
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 5
 
-  app:
-    build: .
-    container_name: powerfuel_api
+  # ==========================================
+  # 2. INSTANCIA 1 DE SPRING BOOT (Tu API original)
+  # ==========================================
+  app1:
+    build: . # Construye tu proyecto de Java usando el Dockerfile
+    container_name: powerfuel_api_1
     ports:
-      - "8080:8080"
+      - "8080:8080" # La clásica URL: localhost:8080
     depends_on:
       db:
-        condition: service_healthy
+        condition: service_healthy # Espera a que la BD esté viva
     environment:
+      APP_INSTANCE: "INSTANCIA_1" # Variable para identificarla (la usamos en /instance)
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/powerfuel_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: admin123
 
+  # ==========================================
+  # 3. INSTANCIA 2 DE SPRING BOOT (El clon de la API)
+  # ==========================================
+  app2:
+    build: . # Es exactamente el mismo código de Java
+    container_name: powerfuel_api_2
+    ports:
+      - "8081:8080" # La nueva URL: localhost:8081
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_INSTANCE: "INSTANCIA_2" # Se identifica como la 2
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/powerfuel_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: admin123
+
+  # ==========================================
+  # 4. NGINX (El Balanceador de Carga)
+  # ==========================================
+  nginx:
+    image: nginx:latest # Descarga la imagen oficial de Nginx
+    container_name: powerfuel_nginx
+    ports:
+      - "8088:80" # El puerto 80 interno de Nginx se expone en el 8088 de tu compu
+    volumes:
+      # Le inyecta el archivo de configuración que creaste en la carpeta /nginx
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app1
+      - app2 # Nginx no arranca hasta que las dos APIs estén listas
+
+# ==========================================
+# 5. VOLÚMENES (Almacenamiento persistente)
+# ==========================================
 volumes:
-  postgres_data:
+  postgres_data: # Crea un disco duro virtual para los datos de Postgres
